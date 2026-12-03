@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BASARA İlk Okuma Yöntemi - Etkileşimli Eğitim Platformu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (3B Modeller için) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js (Çok duyulu ses efektleri ve fonetik geri bildirimler için) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Nunito (Okunaklı, disleksi dostu yuvarlak hatlı font) -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome İkonlar -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                    },
+                    colors: {
+                        basaraBlue: '#1E40AF',
+                        basaraLightBlue: '#DBEAFE',
+                        basaraYellow: '#F59E0B',
+                        basaraGreen: '#10B981',
+                        basaraPurple: '#7C3AED',
+                        basaraCoral: '#F43F5E',
+                        creamBg: '#FFFBEB'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Akıllı Tahta ve Özel Eğitim Dostu Özel Stiller */
+        body {
+            background-color: #F8FAFC;
+            user-select: none; /* Akıllı tahtada yanlışlıkla metin seçimini engeller */
+            overflow-x: hidden;
+        }
+
+        /* Büyük dokunmatik hedefler ve yumuşak geçişler */
+        .smart-btn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .smart-btn:active {
+            transform: scale(0.94);
+        }
+
+        /* Hece Birleştirme Animasyonu */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+            50% { box-shadow: 0 0 0 15px rgba(245, 158, 11, 0); }
+        }
+        .syllable-highlight {
+            animation: pulseGlow 1.5s infinite;
+        }
+
+        /* 3D Canvas Kapsayıcı */
+        #three-container {
+            width: 100%;
+            height: 360px;
+            border-radius: 1.5rem;
+            overflow: hidden;
+            position: relative;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            cursor: grab;
+        }
+        #three-container:active {
+            cursor: grabbing;
+        }
+
+        /* Dokunsal Kum / Çizim Tahtası Canvas */
+        #tactile-canvas {
+            touch-action: none; /* Dokunmatik ekranlarda kaydırmayı engeller */
+            border-radius: 1.5rem;
+            cursor: crosshair;
+        }
+
+        /* Çarkıfelek Animasyonu */
+        #wheel-canvas {
+            transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+        }
+
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Bildirim Mesaj Kutusu (Alert yerine kullanılır) -->
+    <div id="toast-box" class="fixed top-5 right-5 z-50 transform transition-all duration-300 translate-x-full opacity-0">
+        <div class="bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 border-2 border-amber-400">
+            <i id="toast-icon" class="fa-solid fa-star text-amber-400 text-2xl"></i>
+            <div>
+                <h4 id="toast-title" class="font-bold text-lg">Harika!</h4>
+                <p id="toast-msg" class="text-sm text-slate-200">İşlem başarıyla tamamlandı.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Üst Gezinme Çubuğu (Akıllı Tahta Dostu Büyük İkonlu Menü) -->
+    <header class="bg-white shadow-md sticky top-0 z-40 border-b-4 border-blue-600">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <!-- Logo ve Başlık -->
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg">
+                    B
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight">BASARA <span class="text-blue-600">Okuma</span></h1>
+                    <p class="text-xs font-bold text-slate-500">Basamaklandırılmış & Çok Duyulu İlk Okuma</p>
+                </div>
+            </div>
+
+            <!-- Akıllı Tahta Kontrolleri (Yazı Boyutu & Ses) -->
+            <div class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl">
+                <button onclick="changeFontSize(-1)" class="smart-btn px-3 py-2 bg-white rounded-xl shadow-sm font-bold text-slate-700 hover:bg-blue-50" title="Yazıyı Küçült">A-</button>
+                <button onclick="changeFontSize(1)" class="smart-btn px-3 py-2 bg-white rounded-xl shadow-sm font-bold text-slate-700 hover:bg-blue-50" title="Yazıyı Büyüt">A+</button>
+                <button id="audio-toggle-btn" onclick="toggleAudio()" class="smart-btn px-4 py-2 bg-emerald-500 text-white rounded-xl shadow-sm font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-volume-high"></i> <span class="hidden sm:inline">Ses Açık</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Modül Sekmeleri -->
+        <nav class="bg-slate-50 border-t border-slate-200 overflow-x-auto">
+            <div class="max-w-7xl mx-auto px-4 py-2 flex gap-2 min-w-max">
+                <button onclick="switchTab('basara-ders')" id="tab-basara-ders" class="nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-blue-600 text-white shadow-md">
+                    <i class="fa-solid fa-layer-group"></i> 1. Basamaklı Ders & Video
+                </button>
+                <button onclick="switchTab('etkilesimli-oyun')" id="tab-etkilesimli-oyun" class="nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-white text-slate-700 hover:bg-blue-50 border border-slate-200">
+                    <i class="fa-solid fa-gamepad text-purple-600"></i> 2. Etkileşimli Hece Oyunu
+                </button>
+                <button onclick="switchTab('3d-modeller')" id="tab-3d-modeller" class="nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-white text-slate-700 hover:bg-blue-50 border border-slate-200">
+                    <i class="fa-solid fa-cube text-amber-500"></i> 3. 3B Modeller
+                </button>
+                <button onclick="switchTab('cok-duyulu')" id="tab-cok-duyulu" class="nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-white text-slate-700 hover:bg-blue-50 border border-slate-200">
+                    <i class="fa-solid fa-hand-sparkles text-rose-500"></i> 4. Çok Duyulu & Fiziksel
+                </button>
+                <button onclick="switchTab('sinif-oyunu')" id="tab-sinif-oyunu" class="nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-white text-slate-700 hover:bg-blue-50 border border-slate-200">
+                    <i class="fa-solid fa-users text-emerald-600"></i> 5. Sınıf İçi Oyun & Yanal Düşünme
+                </button>
+                <button onclick="switchTab('degerlendirme')" id="tab-degerlendirme" class="nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-white text-slate-700 hover:bg-blue-50 border border-slate-200">
+                    <i class="fa-solid fa-clipboard-check text-indigo-600"></i> 6. Biçimlendirici Değerlendirme
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ANA İÇERİK ALANI -->
+    <main id="main-content" class="max-w-7xl mx-auto px-4 py-6 transition-all">
+
+        <!-- ===================================================================== -->
+        <!-- SEKME 1: BASARA BASAMAKLI ÖĞRETİM & KONU ANLATIM VİDEOSU              -->
+        <!-- ===================================================================== -->
+        <section id="sec-basara-ders" class="tab-section space-y-8">
+            <!-- Üst Bilgi Kartı -->
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="space-y-3 max-w-2xl">
+                    <span class="bg-amber-400 text-slate-900 font-black px-3 py-1 rounded-full text-xs uppercase tracking-wider">Özel Eğitim & İlk Okuma</span>
+                    <h2 class="text-3xl md:text-4xl font-black">BASARA Yöntemiyle Adım Adım Okuma</h2>
+                    <p class="text-blue-100 text-base md:text-lg leading-relaxed">
+                        Seslerin birleşimini somutlaştıran, ipucunun giderek silikleştirildiği basamaklandırılmış okuma istasyonu. Harflere dokun, seslerini dinle ve birleştir!
+                    </p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 text-center min-w-[200px]">
+                    <div class="text-sm text-blue-200 font-bold">Hedef Ses Grubu</div>
+                    <div class="text-4xl font-black tracking-widest mt-1 text-amber-300">E - L - A - K</div>
+                    <div class="text-xs text-blue-100 mt-1">1. Grup Temel Sesler</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Sol: Etkileşimli Konu Anlatım Videosu / Animasyonlu Ders -->
+                <div class="lg:col-span-6 bg-white rounded-3xl p-6 shadow-lg border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-black text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-circle-play text-rose-500 text-2xl"></i> Etkileşimli Konu Anlatım Videosu
+                            </h3>
+                            <span class="text-xs font-bold bg-rose-100 text-rose-700 px-3 py-1 rounded-full">Sesli & Animasyonlu</span>
+                        </div>
+                        
+                        <!-- Etkileşimli Simüle Edilmiş Video Oynatıcı (İnternetsiz/Akıllı Tahta Garantili) -->
+                        <div class="relative bg-slate-900 rounded-2xl overflow-hidden aspect-video flex flex-col items-center justify-center p-6 text-center border-4 border-slate-800 shadow-inner">
+                            <div id="video-stage" class="w-full h-full flex flex-col items-center justify-center transition-all duration-500">
+                                <div id="video-emoji" class="text-7xl mb-4 animate-bounce">🍎</div>
+                                <div id="video-letters" class="flex items-center justify-center gap-4 text-5xl md:text-6xl font-black text-white">
+                                    <span class="bg-blue-600 px-5 py-3 rounded-2xl shadow-lg">E</span>
+                                    <span class="text-amber-400">+</span>
+                                    <span class="bg-emerald-600 px-5 py-3 rounded-2xl shadow-lg">L</span>
+                                    <span class="text-amber-400">=</span>
+                                    <span class="bg-amber-500 text-slate-900 px-6 py-3 rounded-2xl shadow-lg">EL</span>
+                                </div>
+                                <p id="video-caption" class="text-slate-300 font-bold mt-4 text-lg">"E" sesi ile "L" sesini birleştiriyoruz: EL!</p>
+                            </div>
+
+                            <!-- Video İlerleme Çubuğu -->
+                            <div class="w-full bg-slate-700 h-2 rounded-full mt-4 overflow-hidden">
+                                <div id="video-progress" class="bg-amber-400 h-full w-1/4 transition-all duration-500"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Video Kontrol Butonları -->
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex gap-2">
+                            <button onclick="playLessonStep(0)" class="smart-btn px-3 py-2 bg-slate-100 hover:bg-blue-100 rounded-xl font-bold text-sm">1. Sahne (EL)</button>
+                            <button onclick="playLessonStep(1)" class="smart-btn px-3 py-2 bg-slate-100 hover:bg-blue-100 rounded-xl font-bold text-sm">2. Sahne (AL)</button>
+                            <button onclick="playLessonStep(2)" class="smart-btn px-3 py-2 bg-slate-100 hover:bg-blue-100 rounded-xl font-bold text-sm">3. Sahne (ELA)</button>
+                            <button onclick="playLessonStep(3)" class="smart-btn px-3 py-2 bg-slate-100 hover:bg-blue-100 rounded-xl font-bold text-sm">4. Sahne (KALE)</button>
+                        </div>
+                        <button onclick="autoPlayLesson()" id="btn-autoplay" class="smart-btn px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-sm flex items-center gap-2 shadow-md">
+                            <i class="fa-solid fa-play"></i> Dersi Başlat
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sağ: BASARA 4 Basamaklı Okuma Merdiveni -->
+                <div class="lg:col-span-6 bg-white rounded-3xl p-6 shadow-lg border border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-black text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-stairs text-blue-600 text-2xl"></i> BASARA 4 Basamaklı Okuma Merdiveni
+                        </h3>
+                        <select id="basara-word-select" onchange="updateBasaraLadder()" class="bg-blue-50 border-2 border-blue-200 text-blue-900 font-extrabold rounded-xl px-3 py-1.5 text-sm focus:outline-none">
+                            <option value="ELA">Kelime: ELA</option>
+                            <option value="LALE">Kelime: LALE</option>
+                            <option value="KALE">Kelime: KALE</option>
+                            <option value="ELMA">Kelime: ELMA</option>
+                        </select>
+                    </div>
+
+                    <p class="text-sm text-slate-500 mb-4 font-semibold">Öğrenciyle birlikte 1. basamaktan 4. basamağa doğru kutucuklara dokunarak ilerleyin:</p>
+
+                    <div id="basara-ladder-container" class="space-y-3">
+                        <!-- JS ile dinamik olarak doldurulacak -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resimli Kelime Kartları (Görsel Destekli) -->
+            <div class="bg-white rounded-3xl p-6 shadow-lg border border-slate-100">
+                <h3 class="text-xl font-black text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-images text-emerald-500 text-2xl"></i> Görsel Destekli Kavram & Kelime Kartları (Dokun ve Dinle)
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4" id="visual-cards-grid">
+                    <!-- JS ile doldurulacak -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SEKME 2: ETKİLEŞİMLİ HECE & KELİME İNŞA OYUNU                         -->
+        <!-- ===================================================================== -->
+        <section id="sec-etkilesimli-oyun" class="tab-section hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 md:p-8 shadow-xl border-2 border-purple-100">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
+                    <div>
+                        <span class="bg-purple-100 text-purple-700 font-black px-3 py-1 rounded-full text-xs">Etkileşimli Akıllı Tahta Oyunu</span>
+                        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">Hece Treni: Doğru Vagonları Birleştir!</h2>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="bg-amber-100 px-4 py-2 rounded-2xl text-amber-900 font-black text-lg">
+                            ⭐ Puan: <span id="game-score">0</span>
+                        </div>
+                        <button onclick="initSyllableGame()" class="smart-btn bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-2xl font-bold shadow-md">
+                            <i class="fa-solid fa-rotate-right mr-1"></i> Yeni Soru
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Oyun Alanı -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+                    <!-- Hedef Görsel ve Ses İpucu -->
+                    <div class="md:col-span-5 bg-gradient-to-b from-purple-50 to-indigo-50 rounded-3xl p-6 text-center border-2 border-purple-200">
+                        <div class="text-sm font-bold text-purple-600 uppercase mb-2">Bu Görselin Adı Nedir?</div>
+                        <div id="game-target-emoji" class="text-8xl my-4 transform hover:scale-110 transition-transform cursor-pointer" onclick="speakTargetWord()">🌷</div>
+                        <button onclick="speakTargetWord()" class="smart-btn bg-white text-purple-700 border-2 border-purple-300 px-5 py-2 rounded-full font-extrabold text-sm shadow-sm hover:bg-purple-100">
+                            <i class="fa-solid fa-volume-high mr-2"></i> İpucunu Dinle
+                        </button>
+                        <p id="game-hint-text" class="text-slate-500 text-sm font-bold mt-3">İpucu: Bahçede açan güzel bir çiçek.</p>
+                    </div>
+
+                    <!-- Tren Vagonları (Drop / Tıklama Alanı) ve Hece Seçenekleri -->
+                    <div class="md:col-span-7 space-y-6">
+                        <div>
+                            <div class="text-sm font-extrabold text-slate-500 mb-2">1. Seçilen Heceler (Vagonlar):</div>
+                            <div class="flex items-center gap-3 bg-slate-100 p-4 rounded-3xl min-h-[100px] border-2 border-dashed border-slate-300" id="train-slots">
+                                <!-- Vagon slotları buraya gelecek -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-sm font-extrabold text-slate-500 mb-2">2. Aşağıdaki Hecelere Dokunarak Vagonlara Yerleştir:</div>
+                            <div class="flex flex-wrap gap-3" id="syllable-pool">
+                                <!-- Karışık hece butonları -->
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 pt-2">
+                            <button onclick="clearTrainSlots()" class="smart-btn px-5 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-2xl font-bold">
+                                <i class="fa-solid fa-eraser mr-1"></i> Temizle
+                            </button>
+                            <button onclick="checkSyllableAnswer()" class="smart-btn flex-1 px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-black text-lg shadow-lg">
+                                <i class="fa-solid fa-check-circle mr-2"></i> Kontrol Et
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SEKME 3: 3B MODELLER (THREE.JS İLE DÖNDÜRÜLEBİLİR HARF & NESNELER)     -->
+        <!-- ===================================================================== -->
+        <section id="sec-3d-modeller" class="tab-section hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 md:p-8 shadow-xl border border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                    <div>
+                        <span class="bg-amber-100 text-amber-800 font-black px-3 py-1 rounded-full text-xs">Uzamsal Algı & Somutlaştırma</span>
+                        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">3B Harf ve Kavram Atölyesi</h2>
+                        <p class="text-slate-500 font-semibold text-sm">Akıllı tahtada parmağınızla veya fareyle 3B modelleri her yöne döndürerek inceleyin!</p>
+                    </div>
+                    <!-- 3B Model Seçici Butonlar -->
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="build3DModel('E')" class="smart-btn px-4 py-2.5 bg-blue-600 text-white rounded-xl font-black shadow">3B "E" Harfi</button>
+                        <button onclick="build3DModel('L')" class="smart-btn px-4 py-2.5 bg-emerald-600 text-white rounded-xl font-black shadow">3B "L" Harfi</button>
+                        <button onclick="build3DModel('A')" class="smart-btn px-4 py-2.5 bg-amber-500 text-white rounded-xl font-black shadow">3B "A" Harfi</button>
+                        <button onclick="build3DModel('KALE')" class="smart-btn px-4 py-2.5 bg-purple-600 text-white rounded-xl font-black shadow">3B KALE Modeli</button>
+                        <button onclick="build3DModel('ELMA')" class="smart-btn px-4 py-2.5 bg-rose-600 text-white rounded-xl font-black shadow">3B ELMA Modeli</button>
+                    </div>
+                </div>
+
+                <!-- Three.js Sahnesi -->
+                <div id="three-container" class="shadow-inner border-4 border-slate-800">
+                    <div class="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur px-4 py-2 rounded-xl text-xs font-extrabold text-slate-800 shadow">
+                        <i class="fa-solid fa-hand-pointer text-blue-600 mr-1"></i> Döndürmek için sürükleyin
+                    </div>
+                    <div id="three-label" class="absolute bottom-4 right-4 z-10 bg-amber-400 text-slate-900 px-5 py-2 rounded-2xl text-xl font-black shadow-lg">
+                        "E" HARFİ
+                    </div>
+                </div>
+
+                <!-- Özel Eğitim Öğretmeni İpucu -->
+                <div class="mt-4 bg-blue-50 border-l-4 border-blue-600 p-4 rounded-r-2xl flex items-start gap-3">
+                    <i class="fa-solid fa-lightbulb text-blue-600 text-xl mt-1"></i>
+                    <div class="text-sm text-blue-900">
+                        <strong>Özel Eğitim Notu:</strong> Disleksi veya görsel algı güçlüğü yaşayan öğrenciler harfleri 2 boyutlu düzlemde ters (b-d, E-3) algılayabilir. 3B modellerle harfin derinliğini, köşelerini ve yönünü incelemek harf-ses ilişkisini kalıcı hale getirir.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SEKME 4: ÇOK DUYULU UYGULAMALAR & FİZİKSEL MATERYAL ETKİNLİKLERİ      -->
+        <!-- ===================================================================== -->
+        <section id="sec-cok-duyulu" class="tab-section hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Sol: Dokunsal Kum Havuzu & Sesli Çizim Tahtası (Çok Duyulu) -->
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-xl border border-slate-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <span class="bg-rose-100 text-rose-700 font-black px-3 py-1 rounded-full text-xs">Dokunsal + İşitsel + Görsel</span>
+                            <h3 class="text-xl font-black text-slate-900 mt-1">Sihirli Kum Havuzu (Parmakla Yaz & Dinle)</h3>
+                        </div>
+                        <div class="flex gap-2">
+                            <select id="sand-guide-letter" onchange="drawSandGuide()" class="bg-amber-50 border-2 border-amber-300 rounded-xl px-3 py-1.5 font-black text-amber-900 text-sm">
+                                <option value="E">İz: E Harfi</option>
+                                <option value="L">İz: L Harfi</option>
+                                <option value="A">İz: A Harfi</option>
+                                <option value="EL">İz: EL Hecesi</option>
+                                <option value="ELA">İz: ELA Kelimesi</option>
+                            </select>
+                            <button onclick="clearSandCanvas()" class="smart-btn bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded-xl font-bold text-sm">
+                                <i class="fa-solid fa-broom"></i> Düzelt
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500 font-bold mb-3">Akıllı tahtada parmağınızla kumun üzerine harfi çizerken hışırtı sesini dinleyin!</p>
+                    
+                    <div class="relative rounded-3xl overflow-hidden border-4 border-amber-600 shadow-inner bg-amber-100">
+                        <canvas id="tactile-canvas" class="w-full h-[320px] block"></canvas>
+                    </div>
+                </div>
+
+                <!-- Sağ: Fiziksel Materyallerle Sınıf İçi Etkinlik Rehberi -->
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-xl border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-full text-xs">Somut Materyal Uygulaması</span>
+                        <h3 class="text-xl font-black text-slate-900 mt-1 mb-4">Fiziksel Materyallerle BASARA Etkinlikleri</h3>
+
+                        <div class="space-y-4">
+                            <!-- Etkinlik 1 -->
+                            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                                <div class="flex items-center gap-3 font-black text-amber-900 text-base">
+                                    <span class="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center">1</span>
+                                    Zımpara Kağıdı & Oyun Hamuru Harfler
+                                </div>
+                                <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                                    <strong>Materyaller:</strong> İnce zımpara kağıdı, oyun hamuru, pipetler.<br>
+                                    <strong>Uygulama:</strong> Öğrenci önce zımpara kağıdından kesilmiş "E" ve "L" harflerinin üzerinden parmağıyla geçer, ardından oyun hamuru ile aynı harfleri yuvarlayarak masada yan yana getirip "EL" hecesini oluşturur.
+                                </p>
+                            </div>
+
+                            <!-- Etkinlik 2 -->
+                            <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200">
+                                <div class="flex items-center gap-3 font-black text-blue-900 text-base">
+                                    <span class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center">2</span>
+                                    Mandallı Hece Çarkı & Bardak Kuleleri
+                                </div>
+                                <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+                                    <strong>Materyaller:</strong> Karton bardaklar, tahta mandallar.<br>
+                                    <strong>Uygulama:</strong> Üzerinde heceler yazan karton bardakları (E - LA, KA - LE) iç içe geçirerek veya mandalları kelime kartlarının üzerine takarak kinestetik okuma yapılır.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="showToast('Yazdırılabilir Şablon', 'Zımpara harf kalıpları ve hece kartları yazdırma görünümüne hazırlandı!')" class="smart-btn mt-4 w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-extrabold shadow-md flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-print"></i> Fiziksel Materyal Şablonlarını Hazırla
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SEKME 5: SINIF İÇİ OYUN & YANAL (LATERAL) DÜŞÜNME ETKİNLİĞİ           -->
+        <!-- ===================================================================== -->
+        <section id="sec-sinif-oyunu" class="tab-section hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- Sol: Sınıf İçi Grup Oyunu (Etkileşimli BASARA Çarkıfeleği) -->
+                <div class="lg:col-span-6 bg-white rounded-3xl p-6 shadow-xl border border-slate-100 text-center">
+                    <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-full text-xs">Tüm Sınıf Katılımlı Oyun</span>
+                    <h3 class="text-2xl font-black text-slate-900 mt-1">BASARA Hareketli Okuma Çarkı</h3>
+                    <p class="text-sm text-slate-500 font-semibold mb-4">Öğrenci tahtaya gelir, çarkı çevirir ve gelen kelimeyi hem okur hem canlandırır!</p>
+
+                    <div class="relative w-64 h-64 sm:w-72 sm:h-72 mx-auto my-4">
+                        <!-- Ok İşareti -->
+                        <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 text-rose-600 text-4xl drop-shadow">
+                            <i class="fa-solid fa-caret-down"></i>
+                        </div>
+                        <canvas id="wheel-canvas" width="300" height="300" class="w-full h-full rounded-full shadow-xl border-4 border-slate-800"></canvas>
+                    </div>
+
+                    <button onclick="spinClassWheel()" id="spin-btn" class="smart-btn px-8 py-3.5 bg-gradient-to-r from-amber-500 to-orange-600 text-white rounded-2xl font-black text-lg shadow-lg">
+                        <i class="fa-solid fa-rotate mr-2"></i> ÇARKI ÇEVİR!
+                    </button>
+
+                    <div id="wheel-result-box" class="mt-4 p-4 bg-slate-100 rounded-2xl font-extrabold text-slate-800 hidden">
+                        <!-- Sonuç buraya gelecek -->
+                    </div>
+                </div>
+
+                <!-- Sağ: Lateral (Yanal) Düşünme Etkinliği -->
+                <div class="lg:col-span-6 bg-gradient-to-br from-indigo-900 to-purple-900 text-white rounded-3xl p-6 md:p-8 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <span class="bg-amber-400 text-slate-900 font-black px-3 py-1 rounded-full text-xs">Yaratıcı & Yanal (Lateral) Düşünme</span>
+                        <h3 class="text-2xl font-black mt-2 flex items-center gap-2">
+                            <i class="fa-solid fa-brain text-amber-300"></i> Kutunun Dışında Düşün: "EL" ve "KALE"
+                        </h3>
+                        <p class="text-indigo-200 text-sm mt-2 leading-relaxed">
+                            Öğrencilerin tek bir doğruya odaklanmak yerine farklı açılardan düşünmesini, sesleri ve nesneleri sıra dışı biçimde ilişkilendirmesini sağlayan beyin fırtınası kartları:
+                        </p>
+
+                        <div class="mt-6 space-y-4" id="lateral-cards">
+                            <div class="bg-white/10 backdrop-blur p-4 rounded-2xl border border-white/20">
+                                <div class="font-black text-amber-300 text-base">Soru 1: "EL" Olmasaydı Nasıl Selamlaşırdık?</div>
+                                <p class="text-sm text-indigo-100 mt-1">
+                                    "EL" kelimesini okuduk. Peki ellerimiz yerine sadece gözlerimizle veya ayaklarımızla "Merhaba" deseydik nasıl görünürdü? Sınıfça deneyelim!
+                                </p>
+                            </div>
+
+                            <div class="bg-white/10 backdrop-blur p-4 rounded-2xl border border-white/20">
+                                <div class="font-black text-emerald-300 text-base">Soru 2: "KALE"nin İçinde Ne Saklı?</div>
+                                <p class="text-sm text-indigo-100 mt-1">
+                                    "KALE" kelimesinin ilk harfini (K) sihirli bir silgiyle silersek geriye ne kalır? (ALE!) Peki bir "KALE" taş yerine bulutlardan yapılsaydı içine kimler girebilirdi?
+                                </p>
+                            </div>
+
+                            <div class="bg-white/10 backdrop-blur p-4 rounded-2xl border border-white/20">
+                                <div class="font-black text-rose-300 text-base">Soru 3: Ses Dedektifi</div>
+                                <p class="text-sm text-indigo-100 mt-1">
+                                    Sınıfımızda "E" veya "L" sesiyle başlayan ama gözle göremediğimiz bir şey söyleyebilir misin? (Örn: Esinti, Elektrik, Lezzet...)
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
+                        <span class="text-xs text-indigo-300 font-bold">Sınıf içi sözel tartışma ve yaratıcı drama etkinliği</span>
+                        <button onclick="nextLateralPrompt()" class="smart-btn px-4 py-2 bg-amber-400 text-slate-900 rounded-xl font-black text-sm">
+                            Yeni Yanal Soru <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SEKME 6: BİÇİMLENDİRİCİ DEĞERLENDİRME (ÖĞRETMEN & BEP GÖZLEM ARACI)     -->
+        <!-- ===================================================================== -->
+        <section id="sec-degerlendirme" class="tab-section hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 md:p-8 shadow-xl border border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 mb-6">
+                    <div>
+                        <span class="bg-indigo-100 text-indigo-800 font-black px-3 py-1 rounded-full text-xs">Süreç Odaklı Ölçme & Değerlendirme</span>
+                        <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">BASARA Biçimlendirici Değerlendirme Rubriği</h2>
+                        <p class="text-slate-500 text-sm font-semibold">Öğrencinin basamaklandırılmış okuma performansını anlık olarak işaretleyin ve gelişim önerisi alın.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input type="text" id="student-name-input" placeholder="Öğrenci Adı Soyadı..." class="border-2 border-slate-200 rounded-xl px-4 py-2 font-bold text-slate-700 focus:border-indigo-500 focus:outline-none">
+                        <button onclick="evaluateStudent()" class="smart-btn bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-black shadow">
+                            <i class="fa-solid fa-chart-pie mr-1"></i> Rapor Oluştur
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Değerlendirme Kriterleri Tablosu -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 text-sm uppercase">
+                                <th class="p-4 rounded-tl-2xl font-black">BASARA Öğretim Basamağı / Beceri</th>
+                                <th class="p-4 text-center font-black text-rose-600">Tam Fiziksel / Sözel İpucuyla (1)</th>
+                                <th class="p-4 text-center font-black text-amber-600">Kısmi İpucuyla Yapıyor (2)</th>
+                                <th class="p-4 rounded-tr-2xl text-center font-black text-emerald-600">Bağımsız Okuyor (3)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-sm font-bold" id="rubric-body">
+                            <!-- JS ile doldurulacak -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Dinamik Değerlendirme Sonuç Paneli -->
+                <div id="evaluation-result-panel" class="mt-6 hidden p-6 rounded-3xl bg-gradient-to-r from-indigo-50 to-blue-50 border-2 border-indigo-200">
+                    <!-- JS ile doldurulacak -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Alt Bilgi -->
+    <footer class="max-w-7xl mx-auto px-4 py-6 text-center text-slate-400 text-xs font-bold">
+        BASARA İlk Okuma Yöntemi Etkileşimli Sınıf ve Özel Eğitim Platformu • Akıllı Tahta Uyumlu Tasarım
+    </footer>
+
+    <!-- JAVASCRIPT UYGULAMA MANTIĞI -->
+    <script>
+        // ==========================================
+        // 1. GENEL DURUM VE SES MOTORU (TONE.JS & WEB SPEECH)
+        // ==========================================
+        let audioEnabled = true;
+        let currentFontScale = 100;
+        let synth = null;
+
+        // Tarayıcı Sesli Okuma (Türkçe TTS)
+        function speakTurkish(text) {
+            if (!audioEnabled) return;
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'tr-TR';
+                    utterance.rate = 0.85; // İlk okuma düzeyi için anlaşılır yavaş hız
+                    utterance.pitch = 1.1;
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch (e) {
+                console.warn("TTS desteklenmiyor:", e);
+            }
+        }
+
+        // Tone.js ile Etkileşim Ses Efektleri
+        function playSoundEffect(type) {
+            if (!audioEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                }
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (type === 'pop') {
+                    synth.triggerAttackRelease("C5", "16n");
+                } else if (type === 'success') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "8n");
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease(["A3", "G#3"], "8n");
+                } else if (type === 'sand') {
+                    // Kum hışırtısı benzeri yumuşak kısa nota
+                    synth.triggerAttackRelease("G4", "32n", undefined, 0.1);
+                }
+            } catch (e) {
+                console.warn("Ses efekti hatası:", e);
+            }
+        }
+
+        function toggleAudio() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audio-toggle-btn');
+            if (audioEnabled) {
+                btn.className = "smart-btn px-4 py-2 bg-emerald-500 text-white rounded-xl shadow-sm font-bold flex items-center gap-2";
+                btn.innerHTML = '<i class="fa-solid fa-volume-high"></i> <span class="hidden sm:inline">Ses Açık</span>';
+                speakTurkish("Ses açıldı");
+            } else {
+                btn.className = "smart-btn px-4 py-2 bg-slate-400 text-white rounded-xl shadow-sm font-bold flex items-center gap-2";
+                btn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i> <span class="hidden sm:inline">Ses Kapalı</span>';
+            }
+        }
+
+        function changeFontSize(delta) {
+            currentFontScale = Math.min(125, Math.max(90, currentFontScale + delta * 5));
+            document.documentElement.style.fontSize = currentFontScale + '%';
+            playSoundEffect('pop');
+        }
+
+        function showToast(title, msg, icon = "fa-star") {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-title').innerText = title;
+            document.getElementById('toast-msg').innerText = msg;
+            document.getElementById('toast-icon').className = `fa-solid ${icon} text-amber-400 text-2xl`;
+            
+            box.classList.remove('translate-x-full', 'opacity-0');
+            setTimeout(() => {
+                box.classList.add('translate-x-full', 'opacity-0');
+            }, 3500);
+        }
+
+        // Sekme Geçişleri
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById('sec-' + tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.className = "nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-white text-slate-700 hover:bg-blue-50 border border-slate-200";
+            });
+            const activeBtn = document.getElementById('tab-' + tabId);
+            activeBtn.className = "nav-tab smart-btn px-5 py-3 rounded-xl font-extrabold text-sm md:text-base flex items-center gap-2 bg-blue-600 text-white shadow-md";
+
+            playSoundEffect('pop');
+
+            // 3D veya Canvas sekmeleri açıldığında boyutları yeniden hesapla
+            if (tabId === '3d-modeller') {
+                setTimeout(resizeThreeJS, 50);
+            } else if (tabId === 'cok-duyulu') {
+                setTimeout(initSandCanvas, 50);
+            } else if (tabId === 'sinif-oyunu') {
+                drawWheel();
+            }
+        }
+
+        // ==========================================
+        // 2. SEKME 1: BASARA MERDİVENİ & KONU ANLATIM VİDEOSU
+        // ==========================================
+        const lessonSteps = [
+            { emoji: "✋", parts: ["E", "L"], result: "EL", caption: "Önce E sesi, sonra L sesi... Birleştiriyoruz: EL!", progress: "25%" },
+            { emoji: "🧣", parts: ["A", "L"], result: "AL", caption: "A sesi ile L sesini yaklaştırıyoruz: AL!", progress: "50%" },
+            { emoji: "👧", parts: ["E", "LA"], result: "ELA", caption: "E hecesinin yanına LA hecesi geliyor: E - LA... ELA!", progress: "75%" },
+            { emoji: "🏰", parts: ["KA", "LE"], result: "KALE", caption: "KA ve LE heceleri birleşiyor: KA - LE... KALE!", progress: "100%" }
+        ];
+
+        function playLessonStep(index) {
+            const step = lessonSteps[index];
+            document.getElementById('video-emoji').innerText = step.emoji;
+            document.getElementById('video-letters').innerHTML = `
+                <span class="bg-blue-600 px-5 py-3 rounded-2xl shadow-lg">${step.parts[0]}</span>
+                <span class="text-amber-400">+</span>
+                <span class="bg-emerald-600 px-5 py-3 rounded-2xl shadow-lg">${step.parts[1]}</span>
+                <span class="text-amber-400">=</span>
+                <span class="bg-amber-500 text-slate-900 px-6 py-3 rounded-2xl shadow-lg">${step.result}</span>
+            `;
+            document.getElementById('video-caption').innerText = step.caption;
+            document.getElementById('video-progress').style.width = step.progress;
+            playSoundEffect('pop');
+            speakTurkish(step.caption);
+        }
+
+        let autoPlayTimer = null;
+        function autoPlayLesson() {
+            let idx = 0;
+            playLessonStep(idx);
+            if (autoPlayTimer) clearInterval(autoPlayTimer);
+            autoPlayTimer = setInterval(() => {
+                idx++;
+                if (idx < lessonSteps.length) {
+                    playLessonStep(idx);
+                } else {
+                    clearInterval(autoPlayTimer);
+                    showToast("Ders Tamamlandı", "Tüm temel birleşimler başarıyla izlendi!", "fa-circle-check");
+                }
+            }, 4000);
+        }
+
+        const basaraLadderData = {
+            "ELA": [
+                { step: "1. Basamak: Tam Model & Renkli Ses Ayrımı", content: ["E", "L", "A"], speak: "E... L... A... Ela", color: "bg-rose-50 border-rose-200 text-rose-900" },
+                { step: "2. Basamak: Renkli Hece Vurgusu (İpucu)", content: ["E", "LA"], speak: "E... LA... Ela", color: "bg-amber-50 border-amber-200 text-amber-900" },
+                { step: "3. Basamak: Silikleştirilmiş Hece Ayrımı", content: ["E - LA"], speak: "E LA... Ela", color: "bg-blue-50 border-blue-200 text-blue-900" },
+                { step: "4. Basamak: Bağımsız Bütün Okuma", content: ["ELA"], speak: "ELA", color: "bg-emerald-50 border-emerald-300 text-emerald-900" }
+            ],
+            "LALE": [
+                { step: "1. Basamak: Tam Model & Renkli Ses Ayrımı", content: ["L", "A", "L", "E"], speak: "L... A... L... E... Lale", color: "bg-rose-50 border-rose-200 text-rose-900" },
+                { step: "2. Basamak: Renkli Hece Vurgusu (İpucu)", content: ["LA", "LE"], speak: "LA... LE... Lale", color: "bg-amber-50 border-amber-200 text-amber-900" },
+                { step: "3. Basamak: Silikleştirilmiş Hece Ayrımı", content: ["LA - LE"], speak: "LA LE... Lale", color: "bg-blue-50 border-blue-200 text-blue-900" },
+                { step: "4. Basamak: Bağımsız Bütün Okuma", content: ["LALE"], speak: "LALE", color: "bg-emerald-50 border-emerald-300 text-emerald-900" }
+            ],
+            "KALE": [
+                { step: "1. Basamak: Tam Model & Renkli Ses Ayrımı", content: ["K", "A", "L", "E"], speak: "K... A... L... E... Kale", color: "bg-rose-50 border-rose-200 text-rose-900" },
+                { step: "2. Basamak: Renkli Hece Vurgusu (İpucu)", content: ["KA", "LE"], speak: "KA... LE... Kale", color: "bg-amber-50 border-amber-200 text-amber-900" },
+                { step: "3. Basamak: Silikleştirilmiş Hece Ayrımı", content: ["KA - LE"], speak: "KA LE... Kale", color: "bg-blue-50 border-blue-200 text-blue-900" },
+                { step: "4. Basamak: Bağımsız Bütün Okuma", content: ["KALE"], speak: "KALE", color: "bg-emerald-50 border-emerald-300 text-emerald-900" }
+            ],
+            "ELMA": [
+                { step: "1. Basamak: Tam Model & Renkli Ses Ayrımı", content: ["E", "L", "M", "A"], speak: "E... L... M... A... Elma", color: "bg-rose-50 border-rose-200 text-rose-900" },
+                { step: "2. Basamak: Renkli Hece Vurgusu (İpucu)", content: ["EL", "MA"], speak: "EL... MA... Elma", color: "bg-amber-50 border-amber-200 text-amber-900" },
+                { step: "3. Basamak: Silikleştirilmiş Hece Ayrımı", content: ["EL - MA"], speak: "EL MA... Elma", color: "bg-blue-50 border-blue-200 text-blue-900" },
+                { step: "4. Basamak: Bağımsız Bütün Okuma", content: ["ELMA"], speak: "ELMA", color: "bg-emerald-50 border-emerald-300 text-emerald-900" }
+            ]
+        };
+
+        function updateBasaraLadder() {
+            const word = document.getElementById('basara-word-select').value;
+            const container = document.getElementById('basara-ladder-container');
+            const steps = basaraLadderData[word];
+            
+            container.innerHTML = steps.map((s, idx) => `
+                <div onclick="playSoundEffect('pop'); speakTurkish('${s.speak}')" class="smart-btn cursor-pointer p-4 rounded-2xl border-2 ${s.color} flex items-center justify-between shadow-sm hover:shadow-md">
+                    <div>
+                        <div class="text-xs font-extrabold opacity-75">${s.step}</div>
+                        <div class="flex gap-2 mt-1">
+                            ${s.content.map((part, pIdx) => `
+                                <span class="px-3 py-1 rounded-xl font-black text-2xl ${pIdx % 2 === 0 ? 'bg-white shadow-sm' : 'bg-white/60'}">${part}</span>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow text-blue-600">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        const visualCards = [
+            { word: "EL", syllables: "EL", emoji: "✋" },
+            { word: "ELA", syllables: "E - LA", emoji: "👧" },
+            { word: "LALE", syllables: "LA - LE", emoji: "🌷" },
+            { word: "KALE", syllables: "KA - LE", emoji: "🏰" },
+            { word: "ELMA", syllables: "EL - MA", emoji: "🍎" },
+            { word: "LEKE", syllables: "LE - KE", emoji: "🎨" }
+        ];
+
+        function renderVisualCards() {
+            const grid = document.getElementById('visual-cards-grid');
+            grid.innerHTML = visualCards.map(item => `
+                <div onclick="playSoundEffect('pop'); speakTurkish('${item.word}')" class="smart-btn cursor-pointer bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-2xl p-4 text-center shadow-sm">
+                    <div class="text-5xl mb-2">${item.emoji}</div>
+                    <div class="text-xs font-extrabold text-blue-600">${item.syllables}</div>
+                    <div class="text-xl font-black text-slate-900 mt-0.5">${item.word}</div>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 3. SEKME 2: ETKİLEŞİMLİ HECE TRENİ OYUNU
+        // ==========================================
+        const gameQuestions = [
+            { word: "LALE", syllables: ["LA", "LE"], pool: ["LA", "KA", "LE", "EL"], emoji: "🌷", hint: "Bahçede açan renkli bir çiçek." },
+            { word: "KALE", syllables: ["KA", "LE"], pool: ["EL", "KA", "MA", "LE"], emoji: "🏰", hint: "Tarihi taş duvarlı büyük yapı." },
+            { word: "ELMA", syllables: ["EL", "MA"], pool: ["MA", "LA", "EL", "KE"], emoji: "🍎", hint: "Kırmızı ve sulu sağlıklı bir meyve." },
+            { word: "ELA", syllables: ["E", "LA"], pool: ["A", "LA", "E", "KA"], emoji: "👧", hint: "Güzel bir kız ismi." },
+            { word: "KELEK", syllables: ["KE", "LEK"], pool: ["LEK", "EL", "KE", "LA"], emoji: "🍈", hint: "Henüz olgunlaşmamış kavun." }
+        ];
+
+        let currentGameQ = null;
+        let selectedSyllables = [];
+        let gameScore = 0;
+
+        function initSyllableGame() {
+            const randomIdx = Math.floor(Math.random() * gameQuestions.length);
+            currentGameQ = gameQuestions[randomIdx];
+            selectedSyllables = [];
+
+            document.getElementById('game-target-emoji').innerText = currentGameQ.emoji;
+            document.getElementById('game-hint-text').innerText = "İpucu: " + currentGameQ.hint;
+            renderTrainSlots();
+            renderSyllablePool();
+        }
+
+        function speakTargetWord() {
+            if (currentGameQ) {
+                speakTurkish(currentGameQ.word + ". " + currentGameQ.hint);
+            }
+        }
+
+        function renderTrainSlots() {
+            const slotsDiv = document.getElementById('train-slots');
+            let html = '<div class="text-3xl mr-2">🚂</div>';
+            for (let i = 0; i < currentGameQ.syllables.length; i++) {
+                const val = selectedSyllables[i] || "?";
+                const filledClass = selectedSyllables[i] ? "bg-purple-600 text-white border-purple-700" : "bg-white text-slate-300 border-slate-300";
+                html += `
+                    <div class="w-24 h-20 rounded-2xl border-4 ${filledClass} flex items-center justify-center text-3xl font-black shadow-md transition-all">
+                        ${val}
+                    </div>
+                `;
+            }
+            slotsDiv.innerHTML = html;
+        }
+
+        function renderSyllablePool() {
+            const poolDiv = document.getElementById('syllable-pool');
+            poolDiv.innerHTML = currentGameQ.pool.map(syl => `
+                <button onclick="selectSyllable('${syl}')" class="smart-btn px-6 py-4 bg-amber-400 hover:bg-amber-500 text-slate-900 rounded-2xl font-black text-2xl shadow-md border-b-4 border-amber-600">
+                    ${syl}
+                </button>
+            `).join('');
+        }
+
+        function selectSyllable(syl) {
+            if (selectedSyllables.length < currentGameQ.syllables.length) {
+                selectedSyllables.push(syl);
+                playSoundEffect('pop');
+                speakTurkish(syl);
+                renderTrainSlots();
+            }
+        }
+
+        function clearTrainSlots() {
+            selectedSyllables = [];
+            playSoundEffect('pop');
+            renderTrainSlots();
+        }
+
+        function checkSyllableAnswer() {
+            const formed = selectedSyllables.join("");
+            if (formed === currentGameQ.word) {
+                gameScore += 10;
+                document.getElementById('game-score').innerText = gameScore;
+                playSoundEffect('success');
+                speakTurkish("Harikasın! Doğru kelime: " + currentGameQ.word);
+                showToast("Tebrikler!", `"${currentGameQ.word}" kelimesini doğru oluşturdun! (+10 Puan)`, "fa-trophy");
+                setTimeout(initSyllableGame, 2000);
+            } else {
+                playSoundEffect('error');
+                speakTurkish("Tekrar deneyelim, hecelere dikkat et.");
+                showToast("Tekrar Dene", "Vagonlardaki heceleri kontrol edip yeniden deneyebilirsin.", "fa-circle-exclamation");
+                clearTrainSlots();
+            }
+        }
+
+        // ==========================================
+        // 4. SEKME 3: 3B MODELLER (THREE.JS)
+        // ==========================================
+        let scene, camera, renderer, currentGroup;
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+
+        function initThreeJS() {
+            const container = document.getElementById('three-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 8;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Işıklandırma
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight);
+
+            currentGroup = new THREE.Group();
+            scene.add(currentGroup);
+
+            build3DModel('E');
+
+            // Fare ve Dokunmatik Döndürme Kontrolleri
+            const dom = renderer.domElement;
+            dom.addEventListener('mousedown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+            window.addEventListener('mousemove', e => {
+                if (!isDragging || !currentGroup) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                currentGroup.rotation.y += dx * 0.01;
+                currentGroup.rotation.x += dy * 0.01;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            // Dokunmatik Ekran (Akıllı Tahta) Desteği
+            dom.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            });
+            dom.addEventListener('touchend', () => { isDragging = false; });
+            dom.addEventListener('touchmove', e => {
+                if (!isDragging || !currentGroup || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - prevMouse.x;
+                const dy = e.touches[0].clientY - prevMouse.y;
+                currentGroup.rotation.y += dx * 0.012;
+                currentGroup.rotation.x += dy * 0.012;
+                prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            });
+
+            window.addEventListener('resize', resizeThreeJS);
+            animateThreeJS();
+        }
+
+        function resizeThreeJS() {
+            const container = document.getElementById('three-container');
+            if (!container || !renderer || container.clientWidth === 0) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function build3DModel(type) {
+            if (!currentGroup) return;
+            while (currentGroup.children.length > 0) {
+                currentGroup.remove(currentGroup.children[0]);
+            }
+
+            const label = document.getElementById('three-label');
+            playSoundEffect('pop');
+
+            if (type === 'E') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.3 });
+                // Dikey gövde
+                const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.6, 0.8), mat);
+                vBar.position.x = -1;
+                // Üst, orta, alt yatay kollar
+                const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 0.8), mat);
+                topBar.position.set(0.1, 1.45, 0);
+                const midBar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 0.8), mat);
+                midBar.position.set(-0.1, 0, 0);
+                const botBar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 0.8), mat);
+                botBar.position.set(0.1, -1.45, 0);
+                currentGroup.add(vBar, topBar, midBar, botBar);
+                label.innerText = '3B "E" HARFİ';
+                speakTurkish("Üç boyutlu E harfi");
+            } else if (type === 'L') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 });
+                const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.6, 0.8), mat);
+                vBar.position.set(-0.8, 0, 0);
+                const botBar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 0.8), mat);
+                botBar.position.set(0.3, -1.4, 0);
+                currentGroup.add(vBar, botBar);
+                label.innerText = '3B "L" HARFİ';
+                speakTurkish("Üç boyutlu L harfi");
+            } else if (type === 'A') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3 });
+                const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.8, 0.8), mat);
+                leftLeg.position.set(-0.8, 0, 0);
+                leftLeg.rotation.z = -0.35;
+                const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.8, 0.8), mat);
+                rightLeg.position.set(0.8, 0, 0);
+                rightLeg.rotation.z = 0.35;
+                const crossBar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 0.8), mat);
+                crossBar.position.set(0, -0.3, 0);
+                currentGroup.add(leftLeg, rightLeg, crossBar);
+                label.innerText = '3B "A" HARFİ';
+                speakTurkish("Üç boyutlu A harfi");
+            } else if (type === 'KALE') {
+                const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.5 });
+                const roofMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 });
+                // Ana gövde
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.0, 2.0), stoneMat);
+                wall.position.y = -0.5;
+                // Sol ve sağ kuleler
+                const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 3.0, 16), stoneMat);
+                towerL.position.set(-1.5, 0, 0.5);
+                const roofL = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.2, 16), roofMat);
+                roofL.position.set(-1.5, 2.1, 0.5);
+
+                const towerR = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 3.0, 16), stoneMat);
+                towerR.position.set(1.5, 0, 0.5);
+                const roofR = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.2, 16), roofMat);
+                roofR.position.set(1.5, 2.1, 0.5);
+
+                currentGroup.add(wall, towerL, roofL, towerR, roofR);
+                label.innerText = '3B "KALE" MODELİ';
+                speakTurkish("Üç boyutlu Kale modeli");
+            } else if (type === 'ELMA') {
+                const appleMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.2 });
+                const stemMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+                const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+
+                const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 32, 32), appleMat);
+                body.scale.set(1.05, 0.95, 1.05);
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.8, 12), stemMat);
+                stem.position.set(0, 1.6, 0);
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), leafMat);
+                leaf.scale.set(1.5, 0.3, 0.7);
+                leaf.position.set(0.45, 1.75, 0);
+                leaf.rotation.z = 0.3;
+
+                currentGroup.add(body, stem, leaf);
+                label.innerText = '3B "ELMA" MODELİ';
+                speakTurkish("Üç boyutlu Elma modeli");
+            }
+
+            currentGroup.rotation.set(0.15, -0.3, 0);
+        }
+
+        function animateThreeJS() {
+            requestAnimationFrame(animateThreeJS);
+            if (currentGroup && !isDragging) {
+                currentGroup.rotation.y += 0.006;
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // ==========================================
+        // 5. SEKME 4: ÇOK DUYULU KUM HAVUZU CANVAS
+        // ==========================================
+        let sandCanvas, sandCtx, isDrawingSand = false;
+
+        function initSandCanvas() {
+            sandCanvas = document.getElementById('tactile-canvas');
+            if (!sandCanvas) return;
+            const rect = sandCanvas.getBoundingClientRect();
+            sandCanvas.width = rect.width || 600;
+            sandCanvas.height = rect.height || 320;
+            sandCtx = sandCanvas.getContext('2d');
+            clearSandCanvas();
+
+            // Fare ve Dokunmatik Çizim Olayları
+            sandCanvas.onmousedown = e => { isDrawingSand = true; drawSandStroke(e.offsetX, e.offsetY); };
+            sandCanvas.onmouseup = () => { isDrawingSand = false; sandCtx.beginPath(); };
+            sandCanvas.onmousemove = e => { if (isDrawingSand) drawSandStroke(e.offsetX, e.offsetY); };
+
+            sandCanvas.ontouchstart = e => {
+                e.preventDefault();
+                isDrawingSand = true;
+                const r = sandCanvas.getBoundingClientRect();
+                drawSandStroke(e.touches[0].clientX - r.left, e.touches[0].clientY - r.top);
+            };
+            sandCanvas.ontouchend = () => { isDrawingSand = false; sandCtx.beginPath(); };
+            sandCanvas.ontouchmove = e => {
+                e.preventDefault();
+                if (!isDrawingSand) return;
+                const r = sandCanvas.getBoundingClientRect();
+                drawSandStroke(e.touches[0].clientX - r.left, e.touches[0].clientY - r.top);
+            };
+        }
+
+        function clearSandCanvas() {
+            if (!sandCtx) return;
+            // Sıcak kum dokusu rengi
+            sandCtx.fillStyle = "#FDE68A";
+            sandCtx.fillRect(0, 0, sandCanvas.width, sandCanvas.height);
+
+            // Kum tanecikleri efekti
+            for (let i = 0; i < 800; i++) {
+                sandCtx.fillStyle = i % 2 === 0 ? "rgba(217, 119, 6, 0.25)" : "rgba(255, 255, 255, 0.4)";
+                sandCtx.fillRect(Math.random() * sandCanvas.width, Math.random() * sandCanvas.height, 2, 2);
+            }
+            drawSandGuide();
+        }
+
+        function drawSandGuide() {
+            if (!sandCtx) return;
+            const letter = document.getElementById('sand-guide-letter').value;
+            sandCtx.save();
+            sandCtx.font = "900 150px Nunito, sans-serif";
+            sandCtx.textAlign = "center";
+            sandCtx.textBaseline = "middle";
+            sandCtx.strokeStyle = "rgba(180, 83, 9, 0.35)";
+            sandCtx.lineWidth = 4;
+            sandCtx.setLineDash([12, 10]);
+            sandCtx.strokeText(letter, sandCanvas.width / 2, sandCanvas.height / 2);
+            sandCtx.restore();
+            speakTurkish(letter + " harfini parmağınla kumun üzerinden çiz.");
+        }
+
+        function drawSandStroke(x, y) {
+            sandCtx.lineWidth = 22;
+            sandCtx.lineCap = "round";
+            sandCtx.strokeStyle = "#B45309";
+            sandCtx.lineTo(x, y);
+            sandCtx.stroke();
+            sandCtx.beginPath();
+            sandCtx.moveTo(x, y);
+            playSoundEffect('sand');
+        }
+
+        // ==========================================
+        // 6. SEKME 5: SINIF İÇİ ÇARKIFELEK & YANAL DÜŞÜNME
+        // ==========================================
+        const wheelSegments = [
+            { text: "EL (El Salla)", color: "#3B82F6" },
+            { text: "AL (Kalemi Al)", color: "#10B981" },
+            { text: "ELA (Gülümse)", color: "#F59E0B" },
+            { text: "LALE (Kokla)", color: "#EC4899" },
+            { text: "KALE (Kapı Ol)", color: "#8B5CF6" },
+            { text: "ELMA (Isır)", color: "#EF4444" }
+        ];
+        let currentWheelAngle = 0;
+
+        function drawWheel() {
+            const canvas = document.getElementById('wheel-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const arc = (2 * Math.PI) / wheelSegments.length;
+
+            ctx.clearRect(0, 0, 300, 300);
+            wheelSegments.forEach((seg, i) => {
+                const angle = i * arc;
+                ctx.beginPath();
+                ctx.fillStyle = seg.color;
+                ctx.moveTo(150, 150);
+                ctx.arc(150, 150, 145, angle, angle + arc);
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(150, 150);
+                ctx.rotate(angle + arc / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "900 15px Nunito, sans-serif";
+                ctx.fillText(seg.text, 130, 5);
+                ctx.restore();
+            });
+        }
+
+        function spinClassWheel() {
+            const canvas = document.getElementById('wheel-canvas');
+            const extraSpins = 1440 + Math.floor(Math.random() * 360);
+            currentWheelAngle += extraSpins;
+            canvas.style.transform = `rotate(${currentWheelAngle}deg)`;
+            playSoundEffect('pop');
+
+            setTimeout(() => {
+                const normalized = (360 - (currentWheelAngle % 360) + 270) % 360;
+                const segAngle = 360 / wheelSegments.length;
+                const winnerIndex = Math.floor(normalized / segAngle) % wheelSegments.length;
+                const winner = wheelSegments[winnerIndex];
+
+                const resBox = document.getElementById('wheel-result-box');
+                resBox.classList.remove('hidden');
+                resBox.innerHTML = `🎯 Görev: <span class="text-blue-600 text-xl">${winner.text}</span>`;
+                playSoundEffect('success');
+                speakTurkish("Çark durdu! Görevin: " + winner.text);
+            }, 4000);
+        }
+
+        const extraLateralQuestions = [
+            { q: "Soru 4: Tersine Okuma Sihri!", a: "'AL' kelimesini tersten okursak ne olur? (LA!) Peki müzik notası olan 'LA' olmasaydı şarkılar nasıl söylenirdi?" },
+            { q: "Soru 5: İki Kelime Tek Nesne", a: "'EL' ve 'MA' heceleri birleşince 'ELMA' oluyor. Peki 'KALE' ve 'ELMA' birleşseydi ortaya nasıl bir süper meyve çıkardı? Çizerek anlat!" }
+        ];
+        let lateralIdx = 0;
+        function nextLateralPrompt() {
+            const container = document.getElementById('lateral-cards');
+            const item = extraLateralQuestions[lateralIdx % extraLateralQuestions.length];
+            lateralIdx++;
+            const newCard = document.createElement('div');
+            newCard.className = "bg-amber-400/20 backdrop-blur p-4 rounded-2xl border border-amber-300/40 animate-pulse";
+            newCard.innerHTML = `<div class="font-black text-amber-300 text-base">${item.q}</div><p class="text-sm text-white mt-1">${item.a}</p>`;
+            container.prepend(newCard);
+            playSoundEffect('pop');
+            speakTurkish(item.q);
+        }
+
+        // ==========================================
+        // 7. SEKME 6: BİÇİMLENDİRİCİ DEĞERLENDİRME
+        // ==========================================
+        const rubricCriteria = [
+            { id: "c1", text: "1. Temel sesleri (E, L, A, K) görselden ayırt eder ve seslendirir." },
+            { id: "c2", text: "2. Kapalı ve açık heceleri (EL, AL, LA, KA) tek nefeste birleştirir." },
+            { id: "c3", text: "3. BASARA 3. basamakta (silikleştirilmiş ipucuyla) 2 heceli kelimeleri okur." },
+            { id: "c4", text: "4. Okuduğu kelimeyi (LALE, KALE, ELMA) uygun görselle eşleştirir." },
+            { id: "c5", text: "5. Çok duyulu etkinliklerde (kum havuzu / 3B model) aktif katılım gösterir." }
+        ];
+
+        function renderRubric() {
+            const tbody = document.getElementById('rubric-body');
+            tbody.innerHTML = rubricCriteria.map(crit => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-4 text-slate-800">${crit.text}</td>
+                    <td class="p-4 text-center">
+                        <input type="radio" name="${crit.id}" value="1" class="w-6 h-6 accent-rose-600 cursor-pointer">
+                    </td>
+                    <td class="p-4 text-center">
+                        <input type="radio" name="${crit.id}" value="2" class="w-6 h-6 accent-amber-500 cursor-pointer" checked>
+                    </td>
+                    <td class="p-4 text-center">
+                        <input type="radio" name="${crit.id}" value="3" class="w-6 h-6 accent-emerald-600 cursor-pointer">
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function evaluateStudent() {
+            const name = document.getElementById('student-name-input').value.trim() || "Öğrenci";
+            let total = 0;
+            rubricCriteria.forEach(crit => {
+                const selected = document.querySelector(`input[name="${crit.id}"]:checked`);
+                if (selected) total += parseInt(selected.value);
+            });
+
+            let level = "";
+            let advice = "";
+            if (total <= 7) {
+                level = "1. Basamak: Yoğun Somutlaştırma ve Model Olma Düzeyi";
+                advice = "Öğrenciyle 3B harf modelleri ve kum havuzu çalışmalarını artırın. Renkli hece vurgusu (BASARA 1. ve 2. basamak) ile ses birleştirme egzersizlerine devam edin.";
+            } else if (total <= 12) {
+                level = "2. Basamak: İpucunu Silikleştirme ve Akıcılık Kazanma Düzeyi";
+                advice = "Öğrenci temel birleşimleri kavramış durumda. Hece Treni oyunu ve Sınıf Çarkıfeleği ile okuma hızını destekleyip 3. basamaktan 4. basamağa geçiş yapabilirsiniz.";
+            } else {
+                level = "3. Basamak: Bağımsız Okuma ve Anlamlandırma Düzeyi";
+                advice = "Harika ilerleme! Öğrenci bağımsız okumaya geçmiş. Yeni ses gruplarına (İ, N, O, M) geçiş yapabilir ve Yanal Düşünme kartlarıyla okuduğunu anlama becerisini derinleştirebilirsiniz.";
+            }
+
+            const panel = document.getElementById('evaluation-result-panel');
+            panel.classList.remove('hidden');
+            panel.innerHTML = `
+                <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div>
+                        <div class="text-xs font-black uppercase text-indigo-600">Biçimlendirici Değerlendirme Özeti</div>
+                        <h4 class="text-2xl font-black text-slate-900 mt-1">${name} — Toplam Puan: ${total} / 15</h4>
+                        <div class="inline-block bg-indigo-600 text-white text-xs font-extrabold px-3 py-1 rounded-full mt-2">${level}</div>
+                        <p class="text-slate-700 text-sm font-semibold mt-3 leading-relaxed"><strong>Öğretmen Yol Haritası:</strong> ${advice}</p>
+                    </div>
+                </div>
+            `;
+            playSoundEffect('success');
+            showToast("Rapor Hazır", `${name} için biçimlendirici değerlendirme raporu oluşturuldu.`, "fa-clipboard-check");
+        }
+
+        // Sayfa Yüklendiğinde Tüm Modülleri Başlat
+        window.onload = function () {
+            updateBasaraLadder();
+            renderVisualCards();
+            initSyllableGame();
+            initThreeJS();
+            renderRubric();
+        };
+    </script>
+</body>
+</html>
